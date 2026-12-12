@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amer Karim — بناء تقرير عملي</title>
+<style>
+  :root{--bg:#0f1720;--card:#16222e;--line:#27394a;--ink:#e8eef4;--dim:#9db0c2;--ok:#3ddc97;--bad:#ff6b6b;--accent:#4aa8ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI","Noto Naskh Arabic",Tahoma,sans-serif;line-height:1.8;padding:20px 14px 60px}
+  header{max-width:900px;margin:0 auto 22px}
+  h1{font-size:1.5rem;margin:0 0 6px}
+  .sub{color:var(--dim);font-size:.95rem;margin:0}
+  main{max-width:900px;margin:0 auto;display:grid;gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{font-size:1.1rem;margin:0 0 4px}
+  .hint{color:var(--dim);font-size:.88rem;margin:0 0 14px}
+  label{display:block;font-size:.9rem;color:var(--dim);margin-bottom:5px}
+  select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0c141c;color:var(--ink);font-size:1rem;font-family:inherit}
+  textarea{direction:ltr;text-align:left;font-family:"Consolas","Courier New",monospace}
+  button{margin-top:14px;padding:10px 22px;border:0;border-radius:10px;background:var(--accent);color:#04121f;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit}
+  button.ghost{background:#2f4a63;color:var(--ink)}
+  .err{color:var(--bad)}
+  #report{margin-top:6px}
+  #report h3{margin:18px 0 6px;font-size:1.02rem;color:var(--accent)}
+  #report ol,#report ul{margin:6px 20px;padding:0}
+  #report li{margin:3px 0}
+  #report table{width:100%;border-collapse:collapse;margin-top:8px}
+  #report th,#report td{border:1px solid var(--line);padding:6px 8px;text-align:right;font-size:.94rem}
+  #report th{background:#0c141c;color:var(--dim);font-weight:600}
+  .result{margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.35);color:var(--ok);font-weight:700}
+  .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:"Consolas","Courier New",monospace}
+  code{background:#0c141c;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-family:"Consolas","Courier New",monospace;font-size:.9em;direction:ltr;unicode-bidi:isolate;display:inline-block}
+  footer{max-width:900px;margin:26px auto 0;color:var(--dim);font-size:.85rem}
+  @media print{
+    body{background:#fff;color:#000;padding:0}
+    .card,header,footer{background:#fff;border:0}
+    .noprint{display:none}
+    #report th{background:#eee;color:#000}
+    #report th,#report td{border:1px solid #444}
+    .result{background:#fff;color:#000;border:1px solid #444}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>بناء تقرير عملي</h1>
+  <p class="sub">اختر التجربة، اكتب قراءاتك، والتقرير يخرج كامل: الهدف، الأدوات، الخطوات، جدول القراءات، محاور الرسم، الحساب بالخطوات، والاحتياطات. كل حساب على الصفحة يخرج من <code>lib.js</code>، وهو نفس الملف الذي يشغّل الاختبارات.</p>
+</header>
+<main>
+  <section class="card noprint">
+    <h2>البيانات</h2>
+    <p class="hint">اكتب كل قراءة في سطر، والقيم مفصولة بفاصلة، بترتيب أعمدة الجدول الظاهر تحت التجربة. تجربة الحرارة النوعية تأخذ سطراً واحداً بخمس قيم.</p>
+    <label for="exp">التجربة</label>
+    <select id="exp"></select>
+    <p class="hint" id="cols" style="margin-top:10px"></p>
+    <label for="reads">القراءات</label>
+    <textarea id="reads" rows="6" spellcheck="false"></textarea>
+    <button id="btnBuild" type="button">ابنِ التقرير</button>
+    <button id="btnPrint" type="button" class="ghost">طباعة</button>
+    <div id="errbox" class="err"></div>
+  </section>
+
+  <section class="card">
+    <div id="report"></div>
+  </section>
+</main>
+<footer>Amer Karim — بناء تقرير عملي للثانوية العامة. الحسابات: ميل خط الانحدار بطريقة المربعات الصغرى، وحرارة الماء النوعية 4186 جول لكل كجم كلفن.</footer>
+<script src="lib.js"></script>
+<script>
+(function () {
+  'use strict';
+  var R = window.PracticalReport;
+
+  function ltr(t) { return '<span class="ltr">' + t + '</span>'; }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function f(x, d) { return Number(x).toFixed(d === undefined ? 4 : d); }
+  function val(id) { return document.getElementById(id).value; }
+
+  var SAMPLES = {
+    'ohm': '0.2, 1.0\n0.4, 2.0\n0.6, 3.0\n0.8, 4.0\n1.0, 5.0',
+    'newton': '1.0, 1.1\n2.0, 2.1\n3.0, 3.1\n4.0, 4.1',
+    'specific-heat': '0.2, 0.1, 20, 100, 28',
+    'refractive': '10, 7.5\n12, 9.0\n14, 10.5',
+    'density': '10, 27\n20, 54\n30, 81'
+  };
+
+  function fillExperiments() {
+    var list = R.list(), sel = document.getElementById('exp'), i, o;
+    for (i = 0; i < list.length; i++) {
+      o = document.createElement('option');
+      o.value = list[i].id;
+      o.textContent = list[i].title;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change', function () { showColumns(); });
+    showColumns();
+  }
+
+  function showColumns() {
+    var e = R.find(val('exp'));
+    document.getElementById('cols').innerHTML = 'أعمدة الجدول: ' + e.columns.map(function (c) { return esc(c); }).join(' ثم ');
+    document.getElementById('reads').value = SAMPLES[e.id] || '';
+    build();
+  }
+
+  function parseRows(text) {
+    var lines = String(text).split('\n'), rows = [], i, parts, row, j;
+    for (i = 0; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      parts = lines[i].split(',');
+      row = [];
+      for (j = 0; j < parts.length; j++) {
+        if (parts[j].trim() === '') throw new Error('السطر ' + (i + 1) + ' فيه قيمة ناقصة');
+        row.push(parts[j].trim());
+      }
+      rows.push(row);
+    }
+    if (!rows.length) throw new Error('اكتب قراءة واحدة على الأقل');
+    return rows;
+  }
+
+  function build() {
+    var box = document.getElementById('report'), errbox = document.getElementById('errbox');
+    errbox.textContent = '';
+    try {
+      var rep = R.report(val('exp'), parseRows(val('reads')));
+      var h = '<h2>' + esc(rep.title) + '</h2>';
+      h += '<h3>الهدف</h3><p>' + esc(rep.aim) + '</p>';
+      h += '<h3>الأدوات</h3><ul>' + rep.apparatus.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+      h += '<h3>الخطوات</h3><ol>' + rep.method.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ol>';
+      h += '<h3>القراءات</h3><table><thead><tr>' + rep.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      var i, j, r;
+      for (i = 0; i < rep.readings.length; i++) {
+        r = rep.readings[i];
+        h += '<tr>';
+        for (j = 0; j < rep.columns.length; j++) h += '<td>' + ltr(f(r[j], 3)) + '</td>';
+        h += '</tr>';
+      }
+      h += '</tbody></table>';
+      h += '<h3>الرسم</h3><p>المحور الأفقي: ' + esc(rep.graph.x) + ' — المحور الرأسي: ' + esc(rep.graph.y) + '. ' + esc(rep.graph.slope) + '.</p>';
+      h += '<h3>الحساب</h3><p>' + esc(rep.working) + '</p>';
+      h += '<div class="result">' + esc(rep.resultLabel) + ': ' + ltr(f(rep.resultValue, 4) + (rep.unit ? ' ' + rep.unit : '')) + '</div>';
+      h += '<h3>الاحتياطات</h3><ul>' + rep.precautions.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>';
+      box.innerHTML = h;
+    } catch (e) {
+      box.innerHTML = '';
+      errbox.textContent = e.message || String(e);
+    }
+  }
+
+  document.getElementById('btnBuild').addEventListener('click', build);
+  document.getElementById('btnPrint').addEventListener('click', function () { window.print(); });
+
+  fillExperiments();
+}());
+</script>
+</body>
+</html>
